@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ループ練習プレーヤー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 練習用の道具。静かで正確、手元で迷わない
+   IDEA: テープデッキのA-Bリピート
+   PICTURE: 動画＋A/Bハンドルをつまめる大きなタイムライン
+   COLOUR/TYPE: 墨色の筐体、ループ区間は信号オレンジ、数字は Space Grotesk
+   LAYOUT: 1カラム。上から 動画→タイムライン→A/B→速度→保存 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ef,#16161a);--panel:light-dark(#fff,#202026);--line:light-dark(#dddbd5,#33333b);--ink:light-dark(#18181b,#ececef);--sub:light-dark(#6b6a66,#9a9aa3);--acc:#ff5a1f;--accs:light-dark(#ffe1d4,#4a2416)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS 1p",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:860px;margin:0 auto;padding:12px max(3vw,12px) 48px}
+h1{font-size:20px;margin:4px 0 10px;display:flex;align-items:center;gap:8px}
+h1 i{width:12px;height:12px;border-radius:50%;background:var(--acc);display:inline-block}
+.num{font-family:"Space Grotesk",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,button,select{font:inherit;font-size:16px;color:var(--ink)}
+input[type=text],input[type=number]{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;height:44px}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.on{background:var(--accs);border-color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#url{flex:1 1 240px}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;margin:10px 0 0}
+.vid>div,.vid iframe{position:absolute;inset:0;width:100%;height:100%}
+.vid.mirror iframe{transform:scaleX(-1)}
+.empty{display:grid;place-items:center;color:#aaa;text-align:center;padding:16px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.lbl{font-size:13px;color:var(--sub);margin:0 0 6px}
+/* timeline */
+.tl{position:relative;height:56px;margin:4px 10px 0;touch-action:none;cursor:pointer}
+.track{position:absolute;left:0;right:0;top:24px;height:8px;border-radius:4px;background:var(--line)}
+.range{position:absolute;top:18px;height:20px;background:var(--accs);border:2px solid var(--acc);border-radius:6px}
+.head{position:absolute;top:10px;width:2px;height:36px;background:var(--ink);transform:translateX(-1px);pointer-events:none}
+.hd{position:absolute;top:0;width:44px;height:56px;transform:translateX(-50%);display:grid;place-items:start center;touch-action:none;cursor:ew-resize;z-index:2}
+.hd b{background:var(--acc);color:#fff;font:700 13px "Space Grotesk";border-radius:6px;padding:0 7px;line-height:20px}
+.hd::after{content:"";position:absolute;top:18px;width:4px;height:24px;border-radius:2px;background:var(--acc)}
+.times{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+.now{font-size:28px;font-weight:700;text-align:center;margin:2px 0 0}
+.now small{font-size:14px;color:var(--sub);font-weight:500}
+.ab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.abx{border:1px solid var(--line);border-radius:12px;padding:10px}
+.abx .t{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin:6px 0}
+.abx input{width:100%;text-align:center;padding:8px 4px}
+.abx .row button{flex:1}
+.trans{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.trans button{height:52px;font-size:15px}
+#play{font-size:20px}
+.spd{display:flex;align-items:center;gap:10px}
+.spd input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+.spv{font-size:24px;font-weight:700;width:76px;text-align:right}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{flex:1 0 auto;min-width:56px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px;font-size:14px}
+.opt input[type=number]{width:76px;height:40px;text-align:center}
+.opt input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+.saved{list-style:none;margin:0;padding:0}
+.saved li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+.saved li:first-child{border-top:0}
+.saved .go{flex:1;text-align:left;border:0;background:none;padding:4px 0}
+.saved .go span{display:block;font-size:13px;color:var(--sub)}
+.muted{color:var(--sub);font-size:13px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+details summary{cursor:pointer;color:var(--sub);font-size:14px;min-height:32px}
+kbd{font-family:"Space Grotesk";border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+@media(max-width:520px){.ab{grid-template-columns:minmax(0,1fr)}.trans button{font-size:13px;padding:0 4px}h1{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><i></i>ループ練習プレーヤー</h1>
+  <form class="row" id="f">
+    <input type="text" id="url" placeholder="YouTubeのURLを貼り付け" autocomplete="off" inputmode="url">
+    <button class="pri" type="submit">読み込み</button>
+    <button type="button" id="paste" title="クリップボードから貼り付け">貼付</button>
+  </form>
+
+  <div class="vid" id="vid"><div class="empty" id="empty">URLを貼って「読み込み」を押してください<br>（通常動画・ショート・youtu.be 対応）</div></div>
+
+  <div class="card">
+    <div class="now num" id="now">0:00.0 <small>/ 0:00</small></div>
+    <div class="tl" id="tl">
+      <div class="track"></div>
+      <div class="range" id="range"></div>
+      <div class="head" id="head"></div>
+      <div class="hd" id="hA" role="slider" aria-label="ループ開始" tabindex="0"><b>A</b></div>
+      <div class="hd" id="hB" role="slider" aria-label="ループ終了" tabindex="0"><b>B</b></div>
+    </div>
+    <div class="times num"><span>0:00</span><span id="loopLen">区間 0.0秒</span><span id="dur">0:00</span></div>
+
+    <div class="ab" style="margin-top:10px">
+      <div class="abx">
+        <div class="lbl">A（開始）</div>
+        <div class="t"><button data-n="a" data-d="-0.1">−</button><input class="num" id="ia" type="text" inputmode="decimal"><button data-n="a" data-d="0.1">＋</button></div>
+        <div class="row"><button data-n="a" data-d="-1">−1秒</button><button id="setA" class="pri">今をA</button><button data-n="a" data-d="1">＋1秒</button></div>
+      </div>
+      <div class="abx">
+        <div class="lbl">B（終了）</div>
+        <div class="t"><button data-n="b" data-d="-0.1">−</button><input class="num" id="ib" type="text" inputmode="decimal"><button data-n="b" data-d="0.1">＋</button></div>
+        <div class="row"><button data-n="b" data-d="-1">−1秒</button><button id="setB" class="pri">今をB</button><button data-n="b" data-d="1">＋1秒</button></div>
+      </div>
+    </div>
+
+    <div class="trans">
+      <button id="back5">−5秒</button>
+      <button id="toA">A へ</button>
+      <button id="play" class="pri" aria-label="再生/一時停止">▶</button>
+      <button id="loop" class="on">ループ<br><span class="num" id="cnt">0回</span></button>
+      <button id="fwd5">＋5秒</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">再生速度</div>
+    <div class="spd">
+      <button id="sDown">−</button>
+      <input type="range" id="spd" min="0.25" max="2" step="0.05" value="1" aria-label="再生速度">
+      <button id="sUp">＋</button>
+      <span class="spv num" id="spv">1.00x</span>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">練習オプション</div>
+    <div class="opts">
+      <label class="opt">ループ間の休止（秒）<input type="number" id="gap" min="0" max="30" step="0.5" value="0"></label>
+      <label class="opt">A の何秒前から再生<input type="number" id="pre" min="0" max="10" step="0.5" value="0"></label>
+      <label class="opt">回数で停止（0=無限）<input type="number" id="maxc" min="0" max="999" step="1" value="0"></label>
+      <label class="opt">徐々に速く（1周ごと +）<input type="number" id="ramp" min="0" max="0.25" step="0.05" value="0"></label>
+      <label class="opt">左右反転（ダンス練習）<input type="checkbox" id="mir"></label>
+      <label class="opt">音を消す<input type="checkbox" id="mute"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="lbl" style="margin:0">保存した区間</div>
+      <div class="row"><button id="save">＋ 今の区間を保存</button><button id="share">共有リンク</button></div>
+    </div>
+    <ul class="saved" id="saved"></ul>
+    <p class="muted" id="noSaved">まだありません。よく使う区間を名前つきで保存できます（この端末に保存）。</p>
+  </div>
+
+  <details class="card">
+    <summary>使い方・ショートカット</summary>
+    <p class="muted">タイムラインの A / B をドラッグして区間を指定。時間欄は「1:23.4」や「83.4」で入力できます。速度は YouTube の仕様上 0.25〜2 倍です。<br>
+    <kbd>Space</kbd> 再生/停止 <kbd>A</kbd>/<kbd>B</kbd> 今の位置をA/B <kbd>L</kbd> ループ切替 <kbd>←</kbd><kbd>→</kbd> 5秒移動 <kbd>,</kbd><kbd>.</kbd> 0.1秒移動 <kbd>[</kbd><kbd>]</kbd> 速度 <kbd>R</kbd> Aへ戻る</p>
+  </details>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const S={id:'',a:0,b:0,loop:true,count:0,waiting:false,dur:0};
+let P=null,ready=false,apiReady=false,pending=null,toastT;
+const store={get(k,d){try{const v=localStorage.getItem('ytl_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('ytl_'+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1600)};
+const fmt=(s,d=1)=>{s=Math.max(0,s||0);const m=Math.floor(s/60),r=s-m*60;const h=Math.floor(m/60);const rs=r.toFixed(d).padStart(d?d+3:2,'0');return h?`${h}:${String(m%60).padStart(2,'0')}:${rs}`:`${m}:${rs}`};
+const parseT=str=>{str=String(str).trim().replace(/[：]/g,':');if(!str)return NaN;const p=str.split(':').map(Number);if(p.some(isNaN))return NaN;return p.reduce((acc,v)=>acc*60+v,0)};
+function parseId(u){
+  u=u.trim();if(/^[\w-]{11}$/.test(u))return{id:u,t:0};
+  const m=u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/);if(!m)return null;
+  const tm=u.match(/[?&#]t=([\dhms.]+)/);let t=0;
+  if(tm){const x=tm[1];if(/^\d+(\.\d+)?$/.test(x))t=+x;else{const h=x.match(/(\d+)h/),mi=x.match(/(\d+)m/),se=x.match(/(\d+)s/);t=(h?h[1]*3600:0)+(mi?mi[1]*60:0)+(se?+se[1]:0)}}
+  return{id:m[1],t};
+}
+// ---- YouTube API ----
+window.onYouTubeIframeAPIReady=()=>{apiReady=true;if(pending)load(...pending)};
+const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
+
+function load(id,a,b,rate){
+  if(!apiReady){pending=[id,a,b,rate];return}
+  S.id=id;S.count=0;ready=false;S.dur=0;
+  S.a=a||0;S.b=b||0;
+  $('empty')?.remove();
+  if(P){P.loadVideoById({videoId:id,startSeconds:S.a});return}
+  const d=document.createElement('div');d.id='yt';$('vid').appendChild(d);
+  P=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1,start:Math.floor(S.a),origin:location.origin},
+    events:{onReady:()=>{ready=true;applyRate(rate||+$('spd').value);if($('mute').checked)P.mute()},
+            onStateChange:e=>{$('play').textContent=e.data===1?'❚❚':'▶';if(e.data===1||e.data===2)initDur()},
+            onError:e=>toast('再生できません（埋め込み禁止の動画かも）code '+e.data)}});
+  setTimeout(initDur,1500);
+}
+function initDur(){
+  if(!P||!P.getDuration)return;const d=P.getDuration();if(!d||d===S.dur)return;
+  S.dur=d;if(!S.b||S.b>d)S.b=d;if(S.a>=S.b)S.a=0;
+  $('dur').textContent=fmt(d,0);render();persist();
+}
+// ---- A/B ----
+function setAB(n,v){
+  const d=S.dur||Math.max(S.b,S.a,v);v=Math.min(Math.max(0,Math.round(v*10)/10),d||v);
+  if(n==='a'){S.a=Math.min(v,S.b-0.1>=0?S.b-0.1:v)}else{S.b=Math.max(v,S.a+0.1)}
+  render();persist();
+}
+function render(){
+  const d=S.dur||1,pa=S.a/d*100,pb=S.b/d*100;
+  $('hA').style.left=pa+'%';$('hB').style.left=pb+'%';
+  $('range').style.left=pa+'%';$('range').style.width=Math.max(0,pb-pa)+'%';
+  if(document.activeElement!==$('ia'))$('ia').value=fmt(S.a);
+  if(document.activeElement!==$('ib'))$('ib').value=fmt(S.b);
+  $('loopLen').textContent='区間 '+(S.b-S.a).toFixed(1)+'秒';
+  $('cnt').textContent=S.count+'回';
+  $('loop').classList.toggle('on',S.loop);
+}
+const cur=()=>ready&&P.getCurrentTime?P.getCurrentTime():0;
+const seek=t=>{if(ready)P.seekTo(Math.max(0,t),true)};
+function restart(){seek(S.a-(+$('pre').value||0));if(ready)P.playVideo()}
+// ---- loop engine ----
+function tick(){
+  if(ready&&P.getPlayerState){
+    const t=cur(),d=S.dur||1;
+    $('head').style.left=Math.min(100,t/d*100)+'%';
+    $('now').innerHTML=`${fmt(t)} <small>/ ${fmt(S.dur,0)}</small>`;
+    if(S.loop&&!S.waiting&&P.getPlayerState()===1&&S.b>S.a&&t>=S.b-0.03){
+      S.count++;render();
+      const max=+$('maxc').value||0;
+      if(max&&S.count>=max){P.pauseVideo();seek(S.a);toast(max+'回ループしました');}
+      else{
+        const ramp=+$('ramp').value||0;if(ramp)applyRate(Math.min(2,+$('spd').value+ramp));
+        const gap=+$('gap').value||0;
+        if(gap>0){S.waiting=true;P.pauseVideo();seek(S.a-(+$('pre').value||0));setTimeout(()=>{S.waiting=false;P.playVideo()},gap*1000)}
+        else restart();
+      }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+// ---- timeline drag ----
+const tl=$('tl');
+const tAt=x=>{const r=tl.getBoundingClientRect();return Math.min(1,Math.max(0,(x-r.left)/r.width))*(S.dur||0)};
+let drag=null;
+for(const [h,n] of [[$('hA'),'a'],[$('hB'),'b']]){
+  h.addEventListener('pointerdown',e=>{e.stopPropagation();drag=n;h.setPointerCapture(e.pointerId)});
+  h.addEventListener('pointermove',e=>{if(drag===n)setAB(n,tAt(e.clientX))});
+  h.addEventListener('pointerup',()=>{if(drag===n){drag=null;if(n==='a')restart()}});
+  h.addEventListener('keydown',e=>{const k={ArrowLeft:-0.1,ArrowRight:0.1,ArrowDown:-1,ArrowUp:1}[e.key];if(k!=null){e.preventDefault();e.stopPropagation();setAB(n,S[n]+k)}});
+}
+tl.addEventListener('pointerdown',e=>{if(!drag)seek(tAt(e.clientX))});
+// ---- buttons ----
+document.querySelectorAll('[data-n]').forEach(b=>b.addEventListener('click',()=>{setAB(b.dataset.n,S[b.dataset.n]+ +b.dataset.d);if(b.dataset.n==='a')restart()}));
+for(const n of ['a','b']){const i=$('i'+n);i.addEventListener('change',()=>{const v=parseT(i.value);if(isNaN(v)){toast('時間の形式: 1:23.4 または 83.4');render();return}setAB(n,v);i.blur()});i.addEventListener('keydown',e=>{if(e.key==='Enter')i.blur()})}
+$('setA').onclick=()=>{setAB('a',cur());toast('A = '+fmt(S.a))};
+$('setB').onclick=()=>{setAB('b',cur());toast('B = '+fmt(S.b));if(ready&&S.loop)restart()};
+const togglePlay=()=>{if(!ready)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
+$('play').onclick=togglePlay;
+$('back5').onclick=()=>seek(cur()-5);$('fwd5').onclick=()=>seek(cur()+5);
+$('toA').onclick=restart;
+$('loop').onclick=()=>{S.loop=!S.loop;S.count=0;render();toast(S.loop?'ループ ON':'ループ OFF')};
+// ---- speed ----
+const presets=[0.25,0.5,0.75,0.9,1,1.25,1.5,2];
+$('chips').innerHTML=presets.map(p=>`<button class="num" data-r="${p}">${p}x</button>`).join('');
+$('chips').addEventListener('click',e=>{const r=e.target.closest('[data-r]');if(r)applyRate(+r.dataset.r)});
+function applyRate(r){
+  r=Math.round(Math.min(2,Math.max(0.25,r))*100)/100;$('spd').value=r;$('spv').textContent=r.toFixed(2)+'x';
+  document.querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',+b.dataset.r===r));
+  if(ready)P.setPlaybackRate(r);store.set('rate',r);
+}
+$('spd').oninput=e=>applyRate(+e.target.value);
+$('sDown').onclick=()=>applyRate(+$('spd').value-0.05);$('sUp').onclick=()=>applyRate(+$('spd').value+0.05);
+// ---- options ----
+const optIds=['gap','pre','maxc','ramp','mir','mute'];
+const saveOpts=()=>store.set('opts',Object.fromEntries(optIds.map(i=>[i,$(i).type==='checkbox'?$(i).checked:$(i).value])));
+const o=store.get('opts',{});optIds.forEach(i=>{if(o[i]!=null){if($(i).type==='checkbox')$(i).checked=o[i];else $(i).value=o[i]}$(i).addEventListener('change',saveOpts)});
+const applyMir=()=>$('vid').classList.toggle('mirror',$('mir').checked);applyMir();
+$('mir').addEventListener('change',applyMir);
+$('mute').addEventListener('change',()=>{if(ready)$('mute').checked?P.mute():P.unMute()});
+$('maxc').addEventListener('change',()=>{S.count=0;render()});
+// ---- saved loops ----
+let saved=store.get('saved',[]);
+function renderSaved(){
+  $('noSaved').style.display=saved.length?'none':'';
+  $('saved').innerHTML=saved.map((s,i)=>`<li><button class="go" data-i="${i}">${esc(s.name)}<span class="num">${fmt(s.a)} → ${fmt(s.b)} ・ ${s.rate}x${s.id!==S.id?' ・ 別の動画':''}</span></button><button data-del="${i}" aria-label="削除">✕</button></li>`).join('');
+}
+$('saved').addEventListener('click',e=>{
+  const g=e.target.closest('.go'),d=e.target.closest('[data-del]');
+  if(d){saved.splice(+d.dataset.del,1);store.set('saved',saved);renderSaved();return}
+  if(g){const s=saved[+g.dataset.i];applyRate(s.rate);if(s.id!==S.id){$('url').value='https://youtu.be/'+s.id;load(s.id,s.a,s.b,s.rate)}else{S.a=s.a;S.b=s.b;S.count=0;render();restart()}persist()}
+});
+// name dialog without prompt()
+$('save').onclick=()=>{
+  if(!S.id){toast('先に動画を読み込んでください');return}
+  const li=document.createElement('li');
+  li.innerHTML=`<input type="text" style="flex:1" placeholder="名前（例: サビ）" value="区間 ${saved.length+1}"><button class="pri">保存</button>`;
+  $('saved').prepend(li);$('noSaved').style.display='none';
+  const inp=li.querySelector('input');inp.focus();inp.select();
+  const ok=()=>{saved.unshift({name:inp.value.trim()||'区間',id:S.id,a:S.a,b:S.b,rate:+$('spd').value});store.set('saved',saved);renderSaved();toast('保存しました')};
+  li.querySelector('button').onclick=ok;inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok()});
+};
+$('share').onclick=async()=>{
+  if(!S.id){toast('先に動画を読み込んでください');return}
+  const u=location.origin+location.pathname+`#v=${S.id}&a=${S.a}&b=${S.b}&r=${$('spd').value}`;
+  try{await navigator.clipboard.writeText(u);toast('リンクをコピーしました')}catch(e){$('url').value=u;toast('URL欄にリンクを表示しました')}
+};
+$('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();$('url').value=t;go()}catch(e){toast('貼り付けできません。URL欄に長押しで貼ってください')}};
+// ---- load / persist ----
+function go(){const r=parseId($('url').value);if(!r){toast('YouTubeのURLを確認してください');return}const last=store.get('last',null);if(last&&last.id===r.id&&!r.t)load(r.id,last.a,last.b);else load(r.id,r.t,0)}
+$('f').addEventListener('submit',e=>{e.preventDefault();$('url').blur();go()});
+function persist(){if(S.id)store.set('last',{id:S.id,a:S.a,b:S.b})}
+// keyboard
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea'))return;
+  const k=e.key;
+  if(k===' '){e.preventDefault();togglePlay()}
+  else if(k==='a'||k==='A')$('setA').click();else if(k==='b'||k==='B')$('setB').click();
+  else if(k==='l'||k==='L')$('loop').click();else if(k==='r'||k==='R')restart();
+  else if(k==='ArrowLeft')seek(cur()-5);else if(k==='ArrowRight')seek(cur()+5);
+  else if(k===',')seek(cur()-0.1);else if(k==='.')seek(cur()+0.1);
+  else if(k==='[')applyRate(+$('spd').value-0.05);else if(k===']')applyRate(+$('spd').value+0.05);
+});
+// start
+applyRate(store.get('rate',1));renderSaved();render();
+const h=new URLSearchParams(location.hash.slice(1));
+if(h.get('v')){$('url').value='https://youtu.be/'+h.get('v');if(h.get('r'))applyRate(+h.get('r'));load(h.get('v'),+h.get('a')||0,+h.get('b')||0,+h.get('r')||0)}
+else{const last=store.get('last',null);if(last){$('url').value='https://youtu.be/'+last.id;load(last.id,last.a,last.b)}}
+if(location.protocol==='file:')toast('file:// では動画が再生できない場合があります。サーバー経由で開いてください');
+}
+</script>
+</body>
+</html>
